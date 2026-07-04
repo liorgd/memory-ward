@@ -1,0 +1,46 @@
+name: memory-ward demo
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  tests:
+    name: policy tests (stub mode, no models)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python -m pytest tests/ -v
+
+  full-stack-demo:
+    name: full demo (real LLM + semantic embeddings via Ollama)
+    runs-on: ubuntu-latest
+    needs: tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+
+      - name: Install Ollama
+        run: curl -fsSL https://ollama.com/install.sh | sh
+
+      - name: Start Ollama and pull models
+        run: |
+          ollama serve &
+          sleep 5
+          ollama pull nomic-embed-text
+          ollama pull llama3.2:1b
+
+      - name: Run demo with real LLM
+        run: python demo.py --ollama
+
+      - name: Run demo in stub mode too (deterministic baseline)
+        run: python demo.py
